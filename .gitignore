@@ -1,0 +1,18 @@
+# Security & Secret API Keys
+ARBHI_API.txt
+arbhi_permissions.json
+arbhi_memory.json
+arbhi_mail_config.json
+
+# Heavy AI Binary Weights & ONNX Models (350MB+)
+*.onnx
+*.bin
+
+# Temporary & Cache Files
+temp_*
+__pycache__/
+*.pyc
+
+# IDE Settings
+.vscode/
+.idea/
