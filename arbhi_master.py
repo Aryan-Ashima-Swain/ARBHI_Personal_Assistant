@@ -80,23 +80,18 @@ def is_self_echo(user_text: str) -> bool:
     if not clean_user:
         return True
 
-    system_phrases = [
-        "online what is your command boss",
-        "arbhi core engine loaded standing by for wake command",
-        "entering standby mode say wake up boss here when needed"
-    ]
-    for sys_p in system_phrases:
-        if clean_user in sys_p or sys_p in clean_user:
-            return True
+    # NEVER filter out wake words as self-echo!
+    if is_wake_word_detected(clean_user):
+        return False
 
     for phrase in RECENT_ARBHI_OUTPUTS:
-        if clean_user in phrase or phrase in clean_user:
+        if clean_user == phrase:
             return True
         user_words = set(clean_user.split())
         phrase_words = set(phrase.split())
-        if user_words and phrase_words:
+        if len(user_words) >= 3 and phrase_words:
             overlap = len(user_words.intersection(phrase_words)) / float(len(user_words))
-            if overlap > 0.5:
+            if overlap >= 0.8:
                 return True
     return False
 
