@@ -57,30 +57,40 @@ class MailAgent:
 # ==========================================
 class NewsAgent:
     def __init__(self):
+        # Fixed topical feeds stay as fast-path shortcuts
         self.rss_feeds = {
-            "World News": "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
-            "Technology": "https://feeds.feedburner.com/TechCrunch/",
-            "Business": "https://search.cnbc.com/rs/search/combinedrender?source=cnbcnews&titles=true&type=rss"
+            "world": "https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en",
+            "technology": "https://feeds.feedburner.com/TechCrunch/",
+            "business": "https://search.cnbc.com/rs/search/combinedrender?source=cnbcnews&titles=true&type=rss",
         }
 
-    def fetch_rss_news(self, category: str = "World News", limit: int = 5) -> str:
-        url = self.rss_feeds.get(category, self.rss_feeds["World News"])
+    def fetch_rss_news(self, category: str = "world", limit: int = 5) -> str:
+        key = category.strip().lower()
+        if key in self.rss_feeds:
+            url = self.rss_feeds[key]
+            label = category
+        else:
+            # Treat anything else (a place, a topic, a person) as a live search query
+            import urllib.parse
+            q = urllib.parse.quote(category.strip())
+            url = f"https://news.google.com/rss/search?q={q}&hl=en-IN&gl=IN&ceid=IN:en"
+            label = category
+
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 xml_data = resp.read()
-                root = ET.fromstring(xml_data)
+            root = ET.fromstring(xml_data)
 
-                headlines = []
-                # Handle RSS 2.0 channel item
-                for item in root.findall(".//item")[:limit]:
-                    title = item.find("title")
-                    title_text = title.text if title is not None else "No Title"
-                    headlines.append(f"- {title_text}")
+            headlines = []
+            for item in root.findall(".//item")[:limit]:
+                title = item.find("title")
+                title_text = title.text if title is not None else "No Title"
+                headlines.append(f"- {title_text}")
 
-                if headlines:
-                    return f"Top {category} Headlines:\n" + "\n".join(headlines)
-                return f"No headlines found for {category}."
+            if headlines:
+                return f"Top {label} Headlines:\n" + "\n".join(headlines)
+            return f"No headlines found for {label}."
         except Exception as e:
             return f"[NEWS AGENT ERROR] Could not fetch news: {e}"
 

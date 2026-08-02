@@ -27,7 +27,8 @@ except Exception:
 
 # Import our specialized modules
 from arbhi_permissions import check_or_request_permission
-from arbhi_tts import arbhi_speak, stop_speaking, is_speaking
+import arbhi_tts
+from arbhi_tts import arbhi_speak, stop_speaking
 from arbhi_stt import transcribe_audio_ai, is_wake_word_detected, is_interruption_word
 from arbhi_hardware import generate_hardware_diagnostic_report
 from arbhi_agents import AgentManager
@@ -99,14 +100,14 @@ def is_self_echo(user_text: str) -> bool:
                 return True
     return False
 
-def speak_and_wait(text: str, settle_seconds: float = 0.6):
+def speak_and_wait(text: str, settle_seconds: float = 1.0):
     """Speaks text and waits for audio playback to finish + settling buffer before listening again."""
     if not text or not text.strip():
         return
     record_spoken_output(text)
     arbhi_speak(text)
     time.sleep(0.2)
-    while is_speaking:
+    while arbhi_tts.is_speaking:
         time.sleep(0.1)
     time.sleep(settle_seconds)
 
@@ -351,7 +352,12 @@ def process_command(user_text: str) -> str:
 
     # 5. Specialized Sub-Agents
     if "news" in user_text_lower:
-        news_reply = run_agent_task("news", user_text)
+        topic = user_text_lower
+        for kw in ["give me", "tell me", "what is", "what's", "the", "news", "about",
+                   "on", "in", "of", "regarding", "please", "can you"]:
+            topic = re.sub(rf'\b{kw}\b', '', topic)
+        topic = topic.strip() or "world"
+        news_reply = run_agent_task("news", topic)
         return chat_with_llm(f"Summarize these headlines: {news_reply}")
     if any(k in user_text_lower for k in ["stock", "market"]):
         return run_agent_task("stock", user_text)
@@ -397,7 +403,7 @@ def main():
         while True:
             try:
                 # Pause capture while TTS audio is playing
-                if is_speaking:
+                if arbhi_tts.is_speaking:
                     time.sleep(0.15)
                     continue
 
@@ -418,7 +424,7 @@ def main():
                 print(f"\nUser: '{user_text}'")
 
                 # Check for explicit interruption
-                if is_speaking:
+                if arbhi_tts.is_speaking:
                     if is_interruption_word(user_text):
                         stop_speaking()
                         print("\n[INTERRUPTED BY USER]")
