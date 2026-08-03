@@ -353,7 +353,13 @@ def process_command(user_text: str) -> str:
             topic = re.sub(rf'\b{kw}\b', '', topic)
         topic = topic.strip() or "world"
         news_reply = run_agent_task("news", topic)
-        return chat_with_llm(f"Summarize these headlines: {news_reply}")
+        prompt = (
+            f"Below are news headlines fetched for the target topic '{topic}':\n"
+            f"{news_reply}\n\n"
+            f"STRICT INSTRUCTION: Provide a concise summary ONLY of headlines that are directly about '{topic}'. "
+            f"Exclude all unrelated national, international, or other state news."
+        )
+        return chat_with_llm(prompt)
     if any(k in user_text_lower for k in ["stock", "market"]):
         return run_agent_task("stock", user_text)
     if any(k in user_text_lower for k in ["mail", "email"]):

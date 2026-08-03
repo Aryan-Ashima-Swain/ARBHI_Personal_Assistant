@@ -26,7 +26,7 @@ except Exception as e:
 INITIAL_PROMPT = "Arbhi, wake up boss here, YouTube, Google, Chrome, Amazon, Flipkart, Wikipedia, Calculator, Notepad, Chennai, News, Stock market, Weather."
 
 def normalize_spoken_command(user_text: str) -> str:
-    """Normalizes phonetic mishearing of common voice commands."""
+    """Normalizes phonetic mishearing of common voice commands and regions."""
     text = user_text.lower().strip()
     
     replacements = {
@@ -38,6 +38,8 @@ def normalize_spoken_command(user_text: str) -> str:
         r"\b(stok|stoks)\b": "stock",
         r"\b(hard ware|hardwere|scan pc|scan laptop)\b": "scan laptop hardware",
         r"\b(arbi|abhi|arvi|rv|rvhi)\b": "arbhi",
+        r"\b(haryanan|harana|harayana)\b": "haryana",
+        r"\b(delhi|dilli)\b": "delhi",
     }
     
     for pat, rep in replacements.items():
