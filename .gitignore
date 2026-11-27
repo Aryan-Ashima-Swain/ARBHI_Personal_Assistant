@@ -1,5 +1,6 @@
 # Security & Secret API Keys
 ARBHI_API.txt
+.env
 arbhi_permissions.json
 arbhi_memory.json
 arbhi_mail_config.json
@@ -8,8 +9,9 @@ arbhi_mail_config.json
 *.onnx
 *.bin
 
-# Temporary & Cache Files
+# Temporary, Logs & Cache Files
 temp_*
+*.log
 __pycache__/
 *.pyc
 

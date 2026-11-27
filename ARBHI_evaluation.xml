@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<arbhi_evaluation project="ARBHI_Personal_Assistant" repository="https://github.com/Aryan-Ashima-Swain/ARBHI_Personal_Assistant" evaluated_on="2026-11-24">
+
+  <summary>
+    The ideas are good: a Whisper + Kokoro voice pipeline, agents, a permission system and a vision tool.
+    The project stalled because it went through three rewrites that each dropped something, and the current
+    version replaced the LLM's decision-making with hard-coded keyword matching.
+  </summary>
+
+  <project_history>
+    <version file="arbhi_core.py + arbhi_voice.py">
+      <brain>Ollama tool calling</brain>
+      <strength>Real intent understanding</strength>
+      <lost>Voice quality, wake word</lost>
+    </version>
+    <version file="arbhi_jarvis.py / arbhi2_jarvis.py">
+      <brain>Ollama tool calling + vector memory</brain>
+      <strength>Memory, Kokoro voice</strength>
+      <lost>Nearly identical files; Google STT only</lost>
+    </version>
+    <version file="arbhi_master.py (current)">
+      <brain>Hard-coded if "word" in text routing</brain>
+      <strength>Whisper, agents, permissions</strength>
+      <lost>Tool calling, memory, conversation history</lost>
+    </version>
+    <note>The master file is the weakest part. A real assistant needs the LLM to pick the tool, and currently it does not.</note>
+  </project_history>
+
+  <problems>
+
+    <problem id="1" priority="1" category="routing" title="Command routing is fragile (main reason it feels broken)">
+      <issue>process_command matches substrings, so unrelated phrases fire the wrong tool.</issue>
+      <issue>"What is the weather condition today" runs the hardware scan, because "condition" is a hardware keyword and that check comes before weather.</issue>
+      <issue>"Check stock price for Apple" (the README example) fails: the whole sentence is passed to the stock agent, so yfinance is queried for "CHECK STOCK PRICE FOR APPLE.NS".</issue>
+      <issue>"Open google chrome" becomes a Google search for "open chrome".</issue>
+      <issue>Any "research..." or "search..." phrase opens a browser.</issue>
+      <issue>get_weather() ignores the city the user says.</issue>
+      <issue>With no mail config, the mail agent reads out a fake inbox as if it were real.</issue>
+      <issue>Gemini gets one prompt per turn with no history and no memory, so follow-ups like "open the second one" cannot work.</issue>
+    </problem>
+
+    <problem id="2" priority="2" category="security" title="Security risk before it becomes a Jarvis">
+      <issue>subprocess.Popen(target, shell=True) in open_system_app runs whatever text was transcribed. A TV, a video, or someone in the room saying "open calc &amp; ..." is command injection.</issue>
+      <issue>The browser fallback "cmd /c start url" with an unescaped query has the same problem ("&amp;" chains commands).</issue>
+      <issue>Only read_local_file is permission-gated. App launching, screenshots (sent to Gemini's cloud) and hardware reports (also sent to the cloud) are not.</issue>
+      <issue>"Yes, don't ask again" whitelists the whole folder of one file, and there is a global always_allow_all flag.</issue>
+      <issue>The Three Laws exist only in the prompt, so they enforce nothing. Rule 3 (self-preservation) is a bad rule for an agent with system access, and "self destruct" is a plain substring match that exits the process.</issue>
+      <issue>The mail password is stored in plain text in JSON.</issue>
+      <issue>Rule 1 says "never share user data", but screenshots and hardware reports go to a cloud API with no notice.</issue>
+    </problem>
+
+    <problem id="3" priority="3" category="voice_pipeline" title="Voice pipeline does not do what the README claims">
+      <issue>Interruption never works: the loop skips listening while is_speaking is true and speak_and_wait blocks, so the is_interruption_word branch is effectively dead code.</issue>
+      <issue>The echo filter is a workaround for having no echo cancellation, and it can drop real commands that overlap 80% with ARBHI's last sentences.</issue>
+      <issue>Wake word: Whisper transcribes everything it hears all day (heavy CPU use, local only). Matching is loose: "I am here boss" wakes it because any 2 of {wake, boss, arbhi, here} count.</issue>
+      <issue>normalize_spoken_command rewrites the Hindi word "abhi" ("now") into "arbhi", so "abhi chrome kholo" becomes "arbhi chrome kholo".</issue>
+      <issue>initial_prompt is English-only and language auto-detect is unreliable on short clips, so the Indian-language claim is weak.</issue>
+      <issue>Latency stacks up: 1s pause threshold + Whisper base on CPU with beam 5 + Gemini round trip + full Kokoro synthesis + 1s settle delay. Nothing is streamed.</issue>
+    </problem>
+
+    <problem id="4" priority="4" category="tts" title="Indian-language TTS is broken">
+      <issue>The cleaner re.sub(r'[^\w\s.,!?\'"-]', '', text) strips Devanagari vowel signs and conjuncts. The Hindi greeting comes out as "नमसत बस! म अरभ ह".</issue>
+      <issue>It also turns "28°C, 70%" into "28C, 70".</issue>
+      <issue>Any non-English text is sent to the Hindi voice, so Tamil text is read with the Hindi voice.</issue>
+    </problem>
+
+    <problem id="5" priority="5" category="setup" title="Setup is probably why it never ran cleanly">
+      <issue>The README install line is wrong: the package is SpeechRecognition (not speech_recognition) and Pillow (not PIL).</issue>
+      <issue>Missing packages: PyAudio, kokoro-onnx, ollama, pyttsx3.</issue>
+      <issue>The Kokoro model files (*.onnx, *.bin) are git-ignored and there are no download instructions.</issue>
+      <issue>There is no requirements.txt.</issue>
+      <issue>The README clone URL (ARYAN-A-S/...) does not match the repo (Aryan-Ashima-Swain/...).</issue>
+      <issue>"except Exception: pass" is everywhere, and the final fallback replies "I processed your request" when every model failed, so failures look like success.</issue>
+    </problem>
+
+    <problem id="6" priority="6" category="windows" title="Windows specifics">
+      <issue>wmic is deprecated and not installed by default on newer Windows 11 builds. Use PowerShell Get-CimInstance.</issue>
+      <issue>SMART via wmic only shows a coarse OK/Unknown. Real health needs Get-PhysicalDisk | Get-StorageReliabilityCounter or smartctl.</issue>
+      <issue>Battery "health" is only the charge percentage.</issue>
+      <issue>The 5-second timeout is too short for Get-HotFix, so it often returns "could not fetch".</issue>
+      <issue>Chrome is hard-coded to one install path. Use the webbrowser module.</issue>
+    </problem>
+
+    <problem id="7" priority="7" category="capability" title="It cannot actually control the system yet">
+      <issue>No volume, brightness, window, keyboard/mouse, file operations, media control, clipboard or Wi-Fi control.</issue>
+      <issue>It only opens a few apps and sites and answers questions about a screenshot.</issue>
+    </problem>
+
+  </problems>
+
+  <recommended_architecture>
+    <diagram><![CDATA[
+Mic --> Wake-word engine (tiny, always-on, local)
+          | wake
+          v
+   VAD + record utterance --> faster-whisper (language auto/hint)
+          | text
+          v
+   +---------------- ORCHESTRATOR (one LLM with tool calling) ----------------+
+   | history + long-term memory --> LLM picks tool(s) --> Policy gate --> Tool |
+   |            ^                                           | allow/ask/deny   |
+   |            +---------- tool result fed back <----------+                  |
+   +-------------------------------+-----------------------------------------+
+                                   v streamed reply
+                       sentence chunker --> TTS (Kokoro EN / Edge-TTS Indic)
+                                   |
+              mic muted or echo-cancelled while speaking; "stop" cuts audio
+    ]]></diagram>
+
+    <tool_tiers>
+      <tier name="safe" behavior="auto-run">time, weather, news, stocks, battery/CPU, volume, media keys, open allow-listed app/URL</tier>
+      <tier name="ask_first" behavior="spoken or hotkey confirmation">read/write files, screenshot-to-cloud, send mail, close apps</tier>
+      <tier name="dangerous" behavior="typed or GUI confirmation only">delete, shell commands, install, power off, mouse/keyboard automation</tier>
+    </tool_tiers>
+    <note>Each tool is a plain Python function with a type-hinted signature and a docstring.</note>
+  </recommended_architecture>
+
+  <workflow>
+
+    <phase number="0" title="Make it run reliably" effort="an afternoon">
+      <step>Pick one entry point; delete or archive arbhi_core.py, arbhi_voice.py, arbhi_jarvis.py, arbhi2_jarvis.py (keep their memory code).</step>
+      <step>Add requirements.txt: SpeechRecognition, PyAudio, Pillow, faster-whisper, kokoro-onnx, edge-tts, pygame, sounddevice, psutil, yfinance, google-genai, ollama, pyttsx3, keyring.</step>
+      <step>Add model-download instructions for the Kokoro files to the README.</step>
+      <step>Add the logging module and stop swallowing exceptions. Make the fallback say "my brain is offline" instead of "I processed your request".</step>
+      <step>Move the API key to an environment variable or .env file.</step>
+    </phase>
+
+    <phase number="1" title="Replace keyword routing with LLM tool calling" note="biggest win">
+      <step>Keep Gemini as the primary model, with Ollama as fallback.</step>
+      <step>Register the functions as tools and run the loop: model, tool call, execute, feed result back, model speaks the answer.</step>
+      <step>Keep the last ~10 turns as conversation history.</step>
+      <step>Remove the if/elif chain in process_command. Wake, sleep and "stop" stay as small deterministic code outside the LLM.</step>
+      <step>Give the stock tool a symbol_or_company parameter and the weather tool a city parameter so the model fills them in.</step>
+      <step>Reuse the vector memory, but with a real embedding model (for example nomic-embed-text) rather than a chat model.</step>
+    </phase>
+
+    <phase number="2" title="Safety layer" note="before adding any power">
+      <step>Create policy.py with safe / ask / deny tiers per tool, called before every execution. Log every action to an audit file.</step>
+      <step>Remove shell=True everywhere. Use an app allow-list plus os.startfile, webbrowser.open and urllib.parse.quote_plus.</step>
+      <step>Make permissions scoped (a folder the user chose, with an expiry), drop always_allow_all, use os.path.realpath, and ask by voice ("Should I read report.docx? Say yes or no") with the dialog kept for high-risk actions.</step>
+      <step>Store mail credentials with keyring or an app password. Tell the user before anything leaves the machine (screenshot, report).</step>
+      <step>Replace the Three Laws prompt with enforced rules; drop Rule 3.</step>
+    </phase>
+
+    <phase number="3" title="Voice that feels right">
+      <step>Use openWakeWord (free, trainable) or Porcupine for the wake word so Whisper runs only after waking.</step>
+      <step>Use VAD (Silero or the built-in one in faster-whisper) with a ~0.6-0.8s end-of-speech pause. Use small or distil-small with beam_size=1 for speed, or device="cuda" with an NVIDIA GPU.</step>
+      <step>Stream the LLM response, split by sentence and synthesize each sentence as it arrives, so ARBHI starts talking in about a second.</step>
+      <step>Use a headset, or stay half-duplex with a short keyword-spotter "stop" listener while speaking. Remove the echo filter once that exists.</step>
+      <step>Fix TTS cleaning: strip only markdown and emojis, keep all Unicode letters and marks. Detect language by Unicode script (Devanagari, Tamil, Telugu, etc.) and pick the matching Edge-TTS voice. Delete the "abhi" and "rv" normalizations.</step>
+    </phase>
+
+    <phase number="4" title="Real system control (the Jarvis part)">
+      <step>Volume with pycaw; brightness with screen_brightness_control; media keys via pyautogui; process list and close via psutil; window focus, minimize and snap via pygetwindow.</step>
+      <step>File tools (search, open, move, with confirmation), clipboard, Wi-Fi/Bluetooth toggles, lock screen, shutdown (typed or GUI confirmation only).</step>
+      <step>For "do this in an app": Gemini vision on a screenshot plus pyautogui/pywinauto in a short loop (look, act, look), with a visible "ARBHI is controlling" overlay and a hotkey kill switch.</step>
+    </phase>
+
+    <phase number="5" title="Polish">
+      <step>System-tray icon with a mute/kill switch and a small activity log window.</step>
+      <step>Rewrite the hardware tool on Get-CimInstance and add real battery wear from "powercfg /batteryreport".</step>
+      <step>Tests for the router and policy using pytest, with the tools mocked.</step>
+    </phase>
+
+  </workflow>
+
+  <suggested_layout><![CDATA[
+arbhi/
+  main.py              # starts the loop
+  config.py            # env vars, paths, model names
+  audio/  wake.py  stt.py  tts.py  vad.py
+  brain/  orchestrator.py  memory.py  prompts.py
+  tools/  registry.py  apps.py  web.py  files.py  system.py  screen.py
+          hardware.py  news.py  stocks.py  mail.py
+  safety/ policy.py  permissions.py  audit.py
+  requirements.txt  README.md
+  ]]></suggested_layout>
+
+  <next_step>
+    Offer: do the Phase 0-2 refactor (working package with orchestrator, tool registry, policy gate and TTS/STT fixes).
+    Needed from the user: primary model choice (Gemini or Ollama) and whether an NVIDIA GPU is available (changes the Whisper setup).
+  </next_step>
+
+</arbhi_evaluation>
